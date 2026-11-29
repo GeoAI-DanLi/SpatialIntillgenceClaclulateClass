@@ -219,7 +219,7 @@ export function AssistantPage({
         ...(form.apiKey.trim() ? { api_key: form.apiKey.trim() } : {}),
       })
       applySettings(next)
-      if (close) setSettingsOpen(false)
+      setTestMsg('保存成功：已写入 data/settings.json，刷新或重启后会自动读取。')
       return true
     } catch (e: any) {
       setTestMsg(`保存失败：${e.message}`)
@@ -241,6 +241,16 @@ export function AssistantPage({
       setTestMsg(`连接失败：${e.message}`)
     } finally {
       setTesting(false)
+    }
+  }
+
+  async function reloadSettings() {
+    setTestMsg('')
+    try {
+      applySettings(await api.llmSettings())
+      setTestMsg('已从本机重新载入配置')
+    } catch (e: any) {
+      setTestMsg(`载入失败：${e.message}`)
     }
   }
 
@@ -470,6 +480,20 @@ export function AssistantPage({
             </div>
             <span className="chip chip-slate tiny">Key 只保存在本机</span>
           </div>
+
+          <div className={`settings-status ${settings?.has_key ? 'ok' : 'missing'}`}>
+            <span className="dot" />
+            {settings?.has_key ? (
+              <span>
+                已保存到本机：<code>{settings.key_hint}</code>
+                <span className="muted"> · 刷新页面或重启服务后自动读取</span>
+              </span>
+            ) : (
+              <span>还没有保存 Key。填好后点「保存并应用」，之后刷新不会丢失。</span>
+            )}
+            <button className="btn btn-quiet btn-sm" onClick={reloadSettings}>从本机重新载入</button>
+          </div>
+
           <div className="grid-2" style={{ marginTop: 14 }}>
             <label className="field">
               <span className="label">接口地址 Base URL</span>
@@ -487,7 +511,8 @@ export function AssistantPage({
               <span className="label">API Key</span>
               <input className="input" type="password" value={form.apiKey}
                      placeholder={settings?.has_key ? `已保存 ${settings.key_hint}（留空则不修改）` : 'sk-...'}
-                     onChange={(e) => setForm({ ...form, apiKey: e.target.value })} />
+                     onChange={(e) => setForm({ ...form, apiKey: e.target.value })}
+                     onKeyDown={(e) => { if (e.key === 'Enter') void saveSettings(false) }} />
               <span className="help">
                 {settings?.source === 'env'
                   ? '当前读取的是环境变量里的 Key；在界面保存会覆盖它。'
@@ -502,8 +527,8 @@ export function AssistantPage({
             </label>
           </div>
           <div className="row" style={{ marginTop: 14 }}>
-            <button className="btn btn-primary btn-sm" onClick={() => saveSettings(true)} disabled={saving}>
-              {saving ? '保存中…' : '保存配置'}
+            <button className="btn btn-primary btn-sm" onClick={() => saveSettings(false)} disabled={saving}>
+              {saving ? '保存中…' : '保存并应用'}
             </button>
             <button className="btn btn-ghost btn-sm" onClick={testConnection} disabled={testing || saving}>
               {testing ? '测试中…' : '保存并测试连接'}
@@ -519,13 +544,13 @@ export function AssistantPage({
               </button>
             )}
             {testMsg && (
-              <span className="small" style={{ color: testMsg.includes('成功') ? 'var(--green)' : 'var(--red)' }}>
+              <span className="small" style={{ color: testMsg.includes('成功') || testMsg.includes('已保存') ? 'var(--green)' : 'var(--red)' }}>
                 {testMsg}
               </span>
             )}
           </div>
           <p className="help" style={{ marginTop: 10 }}>
-            没有 Key 也能用：助手会基于 28 张知识卡（16 算法 + 12 概念）与当前实验结果回答。
+            没有 Key 也能用：助手会基于 31 张知识卡（18 算法 + 13 概念）与当前实验结果回答。
           </p>
         </div>
       )}

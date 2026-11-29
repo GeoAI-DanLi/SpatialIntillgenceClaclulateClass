@@ -15,8 +15,18 @@ from app.config import DATA_DIR, TEMPLATE_DIR  # noqa: E402
 
 SID = "s" + "0" * 16
 
-if DATA_DIR.exists():
-    shutil.rmtree(DATA_DIR)
+# 只清理演示会重建的目录；保留 data/settings.json、data/external 等用户资产。
+settings_backup = None
+settings_path = DATA_DIR / "settings.json"
+if settings_path.exists():
+    settings_backup = settings_path.read_bytes()
+for name in ("sessions", "demo_template", "shares"):
+    target = DATA_DIR / name
+    if target.exists():
+        shutil.rmtree(target)
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+if settings_backup is not None:
+    settings_path.write_bytes(settings_backup)
 
 from fastapi.testclient import TestClient  # noqa: E402
 
