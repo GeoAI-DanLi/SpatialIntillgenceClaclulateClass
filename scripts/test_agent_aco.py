@@ -10,11 +10,13 @@ c = httpx.Client(base_url=BASE, timeout=60, headers={"Connection": "close"})
 c.put("/api/settings/llm", json={"clear_key": True})
 
 ctx = {
-    "n_cities": 20, "ants": 18, "iterations": 40,
-    "alpha": 1.0, "beta": 3.0, "rho": 0.1, "seed": 7, "layout": "random",
-    "best_length": 3.45875, "baseline_length": 4.5088, "improvement": 23.29,
-    "runtime_ms": 280, "frame": 40, "current_best": 3.45875,
-    "tour": list(range(20)),
+    "n_cities": 52, "ants": 18, "iterations": 40,
+    "alpha": 1.0, "beta": 3.0, "rho": 0.1, "seed": 7, "layout": "berlin52",
+    "source": "berlin52", "dataset_name": "TSPLIB · Berlin 52",
+    "optimal_length": 7542.0, "optimal_gap": 3.2,
+    "best_length": 7784.3, "baseline_length": 8980.9, "improvement": 13.3,
+    "runtime_ms": 280, "frame": 40, "current_best": 7784.3,
+    "tour": list(range(52)),
 }
 r = c.post("/api/agent/chat", json={
     "message": "这次蚁群搜索的结果说明什么？alpha 调大会怎样？",
@@ -25,9 +27,10 @@ r = c.post("/api/agent/chat", json={
 print("mode", r["mode"], "sources", [s["id"] for s in r["sources"]])
 print(r["answer"][:200].replace("\n", " "))
 assert "aco" in [s["id"] for s in r["sources"]]
-assert "3.45875" in r["answer"] or "3.4588" in r["answer"]
-assert "4.5088" in r["answer"]
-assert "23.29" in r["answer"]
+assert "7784.3" in r["answer"]
+assert "8980.9" in r["answer"]
+assert "13.3" in r["answer"]
+assert "7542" in r["answer"]
 
 with c.stream("POST", "/api/agent/stream", json={
     "message": "蚁群算法的 alpha 和 beta 分别控制什么？",

@@ -238,7 +238,7 @@
 </header>
 
 <section class="hero">
-  <span class="badge">使用说明书 · v1.4 · 2026</span>
+  <span class="badge">使用说明书 · v1.5 · 2026</span>
   <h1>从一份数据，<br>到一次看得懂的训练</h1>
   <p>
     这份手册分两本：<b>学生版</b>带你从零完成第一次实验，学会看指标、读诊断、做对照；
@@ -630,7 +630,19 @@
           <div class="step"><b>逐代回放</b><p>拖动滑杆或点「从头回放」，看路线从乱到稳、信息素从均匀到集中。</p></div>
         </div>
 
-        <h3>参数怎么影响搜索</h3>
+                <h3>数据从哪来</h3>
+        <p>三种来源，都可以在左侧「数据来源」里切换：</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>来源</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr><td>模拟城市</td><td>随机 / 环形 / 三簇，城市数与布局可调，用来讲机制。</td></tr>
+            <tr><td><b>TSPLIB · Berlin 52</b></td><td>全球公认的 TSP 基准：52 个点，已知最优 <b>7542</b>；页面显示与最优的差距。</td></tr>
+            <tr><td>自定义坐标</td><td>上传 CSV/TXT 或直接粘贴：每行 <code>name,x,y</code> 或 <code>x,y</code>，4–60 个城市。</td></tr>
+          </tbody>
+        </table></div>
+        <p class="small">自定义示例：<code>北京,116.40,39.90</code>、<code>上海,121.47,31.23</code>。坐标要用同一单位；经纬度直接算欧氏距离只适合课堂演示。</p>
+
+<h3>参数怎么影响搜索</h3>
         <div class="table-wrap"><table>
           <thead><tr><th>参数</th><th>调大</th><th>调小</th></tr></thead>
           <tbody>
@@ -644,7 +656,7 @@
         <div class="callout warn"><b>不保证最优</b>ACO 是随机搜索。收敛快不等于解更好；固定种子可以复现，换种子多跑几次看稳定性。页面同时给出「最近邻基线」，先看它有没有真的改进。</div>
 
         <div class="callout tip"><b>课堂提问</b>25 个城市时，ACO 比最近邻好多少？把 alpha 从 1 调到 5，收敛更快还是更容易锁死？把 rho 调到 0.5，为什么路线还在变？</div>
-        <div class="callout info"><b>AI 助教</b>搜索结果上方有三个按钮：「讲解这次搜索」把最优长度、基线、参数和当前回放代数一起交给助手；「系统讲原理」从直觉讲到公式；「参数怎么调」给方向与建议值。没有 API Key 时自动走离线知识库，回答里会引用本次数字与「蚁群算法（ACO）」知识卡。</div>
+        <div class="callout info"><b>AI 助教</b>搜索结果上方有三个按钮：「讲解这次搜索」把数据来源、最优长度、基线、参数和当前回放代数一起交给助手；Berlin 52 还会带上已知最优 7542 与差距；「系统讲原理」从直觉讲到公式；「参数怎么调」给方向与建议值。没有 API Key 时自动走离线知识库，回答里会引用本次数字与「蚁群算法（ACO）」知识卡。</div>
 
       </section>
     </article>
@@ -882,7 +894,7 @@
 </div>
 
 <footer class="footer">
-  <span>ML Studio · 机器学习教学实验平台 · 使用说明书 v1.4</span>
+  <span>ML Studio · 机器学习教学实验平台 · 使用说明书 v1.5</span>
   <span>学生版 / 教师版 · 离线可用 · 数据留在本机</span>
 </footer>
 

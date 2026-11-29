@@ -279,15 +279,20 @@ def _aco_context(ctx: dict[str, Any] | None) -> str:
     def num(key, default=None):
         value = ctx.get(key, default)
         return value
-    layout = {"random": "随机散点", "circle": "环形", "clusters": "三簇"}.get(str(num("layout", "")), str(num("layout", "")))
+    layout = {"random": "随机散点", "circle": "环形", "clusters": "三簇",
+              "berlin52": "TSPLIB 坐标", "custom": "自定义坐标"}.get(
+        str(num("layout", "")), str(num("layout", "")))
     lines = [
         "蚁群优化实验（TSP 路径规划）：",
-        f"- 规模：{num('n_cities')} 座城市，{layout}布局；蚂蚁 {num('ants')} 只，迭代 {num('iterations')} 代",
+        f"- 数据：{num('dataset_name') or '模拟城市'}；{num('n_cities')} 座城市，{layout}布局；"
+        f"蚂蚁 {num('ants')} 只，迭代 {num('iterations')} 代",
         f"- 参数：alpha={num('alpha')}，beta={num('beta')}，rho={num('rho')}，seed={num('seed')}",
         f"- 结果：最优路径长度 {num('best_length')}，最近邻基线 {num('baseline_length')}，"
         f"相对基线改进 {num('improvement')}%",
         f"- 耗时：{num('runtime_ms')} ms",
     ]
+    if num("optimal_length") is not None:
+        lines.append(f"- 已知最优 {num('optimal_length')}，与最优差距 {num('optimal_gap')}%")
     if num("frame") is not None:
         lines.append(f"- 学生当前查看第 {num('frame')} 代，该代最优长度 {num('current_best')}")
     tour = ctx.get("tour") or []
@@ -380,6 +385,8 @@ def _offline_answer(message: str, run: dict[str, Any] | None,
             bits.append(f"最近邻基线 {base}")
         if imp is not None:
             bits.append(f"相对基线改进 {imp}%")
+        if aco_context.get("optimal_length") is not None:
+            bits.append(f"已知最优 {aco_context.get('optimal_length')}，差距 {aco_context.get('optimal_gap')}%")
         if bits:
             parts.append("**结合这次蚁群搜索**：" + "；".join(bits) + "。")
         if aco_context.get("frame") is not None:

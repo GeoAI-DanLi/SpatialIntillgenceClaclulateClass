@@ -36,4 +36,23 @@ for layout in ("circle", "clusters"):
     print(layout, rr.status_code, rr.json().get("best_length"))
     assert rr.status_code == 200
 
+berlin = c.post("/api/aco/solve", json={**payload, "source": "berlin52", "iterations": 60})
+print("berlin52", berlin.status_code, berlin.json().get("best_length"),
+      "opt", berlin.json().get("optimal_length"), "gap", berlin.json().get("optimal_gap"))
+assert berlin.status_code == 200
+b = berlin.json()
+assert len(b["cities"]) == 52 and b["optimal_length"] == 7542.0
+assert b["optimal_gap"] is not None
+
+custom_cities = [
+    {"name": "A", "x": 0, "y": 0}, {"name": "B", "x": 1, "y": 0},
+    {"name": "C", "x": 1, "y": 1}, {"name": "D", "x": 0, "y": 1},
+    {"name": "E", "x": 0.5, "y": 0.5}, {"name": "F", "x": 2, "y": 2},
+]
+custom = c.post("/api/aco/solve", json={**payload, "source": "custom", "cities": custom_cities})
+print("custom", custom.status_code, custom.json().get("dataset_name"), custom.json().get("best_length"))
+assert custom.status_code == 200
+assert custom.json()["dataset_name"] == "自定义坐标"
+assert len(custom.json()["best_tour"]) == 6
+
 print("ACO TEST PASS")

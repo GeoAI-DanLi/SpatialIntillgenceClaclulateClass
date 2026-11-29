@@ -13,6 +13,8 @@ from typing import Any
 
 import numpy as np
 
+from .tsp_data import DATASETS
+
 
 class ACOError(ValueError):
     pass
@@ -36,6 +38,14 @@ def _cities(n: int, seed: int, layout: str) -> np.ndarray:
 def _distance_matrix(pts: np.ndarray) -> np.ndarray:
     diff = pts[:, None, :] - pts[None, :, :]
     return np.sqrt((diff ** 2).sum(axis=2))
+
+
+def _display_points(pts: np.ndarray) -> np.ndarray:
+    """任意坐标缩放到 0–1，只用于画图；路径长度仍按原始坐标计算。"""
+    lo = pts.min(axis=0)
+    span = pts.max(axis=0) - lo
+    span = np.where(span < 1e-12, 1.0, span)
+    return (pts - lo) / span * 0.92 + 0.04
 
 
 def _tour_length(dist: np.ndarray, tour: list[int]) -> float:
@@ -86,11 +96,11 @@ def solve(
     rho: float = 0.1,
     seed: int = 42,
     layout: str = "random",
+    source: str = "synthetic",
+    cities: list[dict] | None = None,
 ) -> dict[str, Any]:
-    if n_cities < 4:
-        raise ACOError("城市数至少 4 个。")
-    if n_cities > 60:
-        raise ACOError("城市数最多 60 个（课堂演示够用，再大就慢）。")
+    if source not in ("synthetic", "berlin52", "custom"):
+        raise ACOError("未知的数据来源。")
     if ants < 2 or ants > 100:
         raise ACOError("蚂蚁数需在 2–100 之间。")
     if iterations < 3 or iterations > 300:
@@ -104,13 +114,49 @@ def solve(
     if layout not in ("random", "circle", "clusters"):
         raise ACOError("未知的城市布局。")
 
+    dataset_name = ""
+    optimal: float | None = None
+    if source == "berlin52":
+        data = DATASETS["berlin52"]
+        pts = np.asarray(data["points"], dtype=float)
+        names = [f"{i + 1}" for i in range(len(pts))]
+        dataset_name = data["name"]
+        optimal = float(data["optimal"])
+        layout = "berlin52"
+    elif source == "custom":
+        if not cities:
+            raise ACOError("自定义数据为空：请粘贴或上传至少 4 个城市坐标。")
+        if len(cities) < 4:
+            raise ACOError("自定义数据至少需要 4 个城市。")
+        if len(cities) > 60:
+            raise ACOError("自定义数据最多 60 个城市。")
+        pts = np.asarray([[float(c["x"]), float(c["y"])] for c in cities], dtype=float)
+        if not np.all(np.isfinite(pts)):
+            raise ACOError("坐标必须是有限数值。")
+        names = [str(c.get("name") or f"P{i + 1}") for i, c in enumerate(cities)]
+        dataset_name = "自定义坐标"
+        layout = "custom"
+    else:
+        if n_cities < 4:
+            raise ACOError("城市数至少 4 个。")
+        if n_cities > 60:
+            raise ACOError("城市数最多 60 个（课堂演示够用，再大就慢）。")
+        pts = _cities(n_cities, seed, layout)
+        names = [f"{i + 1}" for i in range(len(pts))]
+        dataset_name = "模拟城市"
+
+    n = len(pts)
+    if n > 60:
+        raise ACOError("城市数最多 60 个。")
+    if n < 4:
+        raise ACOError("城市数至少 4 个。")
+
     t0 = time.perf_counter()
     rng = np.random.RandomState(seed)
-    pts = _cities(n_cities, seed, layout)
     dist = _distance_matrix(pts)
     eta = 1.0 / (dist + 1e-12)
     np.fill_diagonal(eta, 0.0)
-    tau = np.ones((n_cities, n_cities), dtype=float)
+    tau = np.ones((n, n), dtype=float)
 
     best_tour: list[int] | None = None
     best_len = float("inf")
@@ -159,15 +205,22 @@ def solve(
     nn_tour, nn_len = _nearest_neighbor(dist)
     runtime_ms = int((time.perf_counter() - t0) * 1000)
     improvement = (nn_len - best_len) / nn_len * 100 if nn_len > 0 else 0.0
+    optimal_gap = (best_len - optimal) / optimal * 100 if optimal else None
+    display = _display_points(pts)
 
     return {
         "config": {
-            "n_cities": n_cities, "ants": ants, "iterations": iterations,
+            "n_cities": n, "ants": ants, "iterations": iterations,
             "alpha": alpha, "beta": beta, "rho": rho, "seed": seed, "layout": layout,
+            "source": source,
         },
+        "source": source,
+        "dataset_name": dataset_name,
+        "optimal_length": optimal,
+        "optimal_gap": round(optimal_gap, 2) if optimal_gap is not None else None,
         "cities": [
-            {"id": i + 1, "x": round(float(x), 4), "y": round(float(y), 4)}
-            for i, (x, y) in enumerate(pts)
+            {"id": i + 1, "name": names[i], "x": round(float(x), 4), "y": round(float(y), 4)}
+            for i, (x, y) in enumerate(display)
         ],
         "best_tour": [int(i) for i in (best_tour or [])],
         "best_length": round(best_len, 5),

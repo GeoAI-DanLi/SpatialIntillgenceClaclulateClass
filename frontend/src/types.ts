@@ -243,11 +243,22 @@ export interface ACOConfig {
   rho: number
   seed: number
   layout: 'random' | 'circle' | 'clusters'
+  source: 'synthetic' | 'berlin52' | 'custom'
+}
+
+export interface ACOCity {
+  name?: string
+  x: number
+  y: number
 }
 
 export interface ACOResult {
   config: ACOConfig
-  cities: { id: number; x: number; y: number }[]
+  source: 'synthetic' | 'berlin52' | 'custom'
+  dataset_name: string
+  optimal_length: number | null
+  optimal_gap: number | null
+  cities: { id: number; name: string; x: number; y: number }[]
   best_tour: number[]
   best_length: number
   baseline_tour: number[]
@@ -268,6 +279,10 @@ export interface ACOContext {
   rho: number
   seed: number
   layout: string
+  source?: string
+  dataset_name?: string
+  optimal_length?: number | null
+  optimal_gap?: number | null
   best_length: number
   baseline_length: number
   improvement: number

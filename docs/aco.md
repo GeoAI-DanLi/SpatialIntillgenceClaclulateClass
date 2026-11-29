@@ -33,12 +33,37 @@
 | rho | 挥发率 | 忘得快，探索强 | 旧经验保留久，易锁死 |
 | seed | 随机种子 | 固定即可复现 |
 
+## 数据来源
+
+| 来源 | 说明 |
+|---|---|
+| 模拟城市 | 随机 / 环形 / 三簇，可调城市数与布局，用来讲机制 |
+| **TSPLIB · Berlin 52** | 全球公认的 TSP 基准，52 个点，已知最优 **7542**；页面显示与最优的差距 |
+| 自定义坐标 | 粘贴或上传 CSV：`name,x,y` 或 `x,y`，4–60 个城市 |
+
+Berlin 52 坐标来自 [TSPLIB](http://comopt.ifi.uni-heidelberg.de/software/TSPLIB95/)，仅用于课堂演示。
+
+自定义示例：
+
+```csv
+name,x,y
+北京,116.40,39.90
+上海,121.47,31.23
+广州,113.26,23.13
+成都,104.06,30.67
+西安,108.94,34.34
+武汉,114.30,30.59
+```
+
+注意：自定义坐标要使用同一单位。经纬度直接算欧氏距离只适合课堂演示；真实地理距离应先用投影坐标或 haversine。
+
 ## 接口
 
 `POST /api/aco/solve`
 
 ```json
 {
+  "source": "berlin52",
   "n_cities": 25,
   "ants": 24,
   "iterations": 120,
@@ -50,14 +75,30 @@
 }
 ```
 
-`layout` 可选 `random` / `circle` / `clusters`。
+自定义：
+
+```json
+{
+  "source": "custom",
+  "cities": [
+    {"name": "北京", "x": 116.4, "y": 39.9},
+    {"name": "上海", "x": 121.47, "y": 31.23}
+  ],
+  "ants": 24,
+  "iterations": 120
+}
+```
+
+`source` 可选 `synthetic` / `berlin52` / `custom`。`berlin52` 和 `custom` 会忽略 `n_cities` 与 `layout`，以实际数据为准。
 
 返回：
 
-- `cities`：城市坐标；
-- `best_tour` / `best_length`：最优路线与长度；
+- `source` / `dataset_name`：数据来源；
+- `cities`：`{id,name,x,y}`，x/y 已归一化，仅用于画图；
+- `best_tour` / `best_length`：按原始坐标计算的路线与长度；
 - `baseline_tour` / `baseline_length`：最近邻基线；
 - `improvement`：相对基线的改进百分比；
+- `optimal_length` / `optimal_gap`：仅 Berlin 52 有，已知最优 7542 与差距；
 - `history`：每代最优/平均长度；
 - `best_tours`：每代最优路线（用于回放）；
 - `pheromone`：最终信息素矩阵；
@@ -75,7 +116,7 @@
 
 结果区有三个按钮：
 
-- **讲解这次搜索**：把城市数、布局、蚂蚁/迭代、alpha/beta/rho、最优长度、最近邻基线、改进百分比、当前回放代数一起传给助手；
+- **讲解这次搜索**：把数据来源、城市数、布局、蚂蚁/迭代、alpha/beta/rho、最优长度、最近邻基线、改进百分比、当前回放代数一起传给助手；Berlin 52 还会带上已知最优 7542 与差距；
 - **系统讲原理**：从直觉、步骤、公式、参数讲到误区；
 - **参数怎么调**：先讲方向，再给建议值。
 

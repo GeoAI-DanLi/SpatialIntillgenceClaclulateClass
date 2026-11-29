@@ -1,17 +1,56 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '../api'
 import { TeacherNotes } from '../components/TeacherNotes'
-import type { ACOConfig, ACOContext, ACOResult } from '../types'
+import type { ACOCity, ACOConfig, ACOContext, ACOResult } from '../types'
 
 const DEFAULTS: ACOConfig = {
   n_cities: 25, ants: 24, iterations: 120,
   alpha: 1, beta: 3, rho: 0.1, seed: 42, layout: 'random',
+  source: 'synthetic',
 }
 
 const LAYOUT_LABEL: Record<ACOConfig['layout'], string> = {
   random: '随机散点',
   circle: '环形分布',
   clusters: '三簇分布',
+}
+
+const EXAMPLE_CUSTOM = `name,x,y
+北京,116.40,39.90
+上海,121.47,31.23
+广州,113.26,23.13
+成都,104.06,30.67
+西安,108.94,34.34
+武汉,114.30,30.59`
+
+function parseCityText(text: string): ACOCity[] {
+  const rows: ACOCity[] = []
+  const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
+  lines.forEach((line, index) => {
+    const parts = line.split(/[,\t;]+/).flatMap((p) => p.trim().split(/\s+/)).filter(Boolean)
+    if (parts.length === 0) return
+    let name: string | undefined
+    let x: number
+    let y: number
+    if (parts.length >= 3) {
+      name = parts[0]
+      x = Number(parts[1])
+      y = Number(parts[2])
+    } else if (parts.length === 2) {
+      x = Number(parts[0])
+      y = Number(parts[1])
+    } else {
+      throw new Error(`第 ${index + 1} 行至少需要 x,y 两列`)
+    }
+    if (!Number.isFinite(x) || !Number.isFinite(y)) {
+      if (index === 0 && /name|city|x|y|lon|lat/i.test(line)) return
+      throw new Error(`第 ${index + 1} 行不是有效的数字坐标`)
+    }
+    rows.push({ name, x, y })
+  })
+  if (rows.length < 4) throw new Error('至少需要 4 个城市（当前有效行不足）')
+  if (rows.length > 60) throw new Error('最多 60 个城市；请先抽样')
+  return rows
 }
 
 function TourMap({ result, frame, showPheromone }: { result: ACOResult; frame: number; showPheromone: boolean }) {
@@ -69,7 +108,7 @@ function TourMap({ result, frame, showPheromone }: { result: ACOResult; frame: n
             fontSize="2.1" fill={i === start ? '#fff' : '#171b26'}
             fontFamily="Consolas, monospace"
           >
-            {c.id}
+            {c.name.slice(0, 7)}
           </text>
         </g>
       ))}
@@ -123,6 +162,15 @@ export function OptimizationPage({ onAskAI }: { onAskAI?: (ctx: ACOContext, prom
   const [frame, setFrame] = useState(0)
   const [playing, setPlaying] = useState(false)
   const [showPheromone, setShowPheromone] = useState(true)
+  const [customText, setCustomText] = useState(EXAMPLE_CUSTOM)
+  const [customError, setCustomError] = useState('')
+  const customCount = useMemo(() => {
+    try {
+      return parseCityText(customText).length
+    } catch {
+      return null
+    }
+  }, [customText])
 
   useEffect(() => {
     if (!result) return
@@ -151,8 +199,18 @@ export function OptimizationPage({ onAskAI }: { onAskAI?: (ctx: ACOContext, prom
   async function run() {
     setLoading(true)
     setError('')
+    setCustomError('')
     try {
-      const r = await api.acoSolve(cfg)
+      let payload: ACOConfig & { cities?: ACOCity[] } = { ...cfg }
+      if (cfg.source === 'custom') {
+        try {
+          payload = { ...payload, cities: parseCityText(customText) }
+        } catch (e: any) {
+          setCustomError(e.message)
+          throw e
+        }
+      }
+      const r = await api.acoSolve(payload)
       setResult(r)
     } catch (e: any) {
       setError(e.message)
@@ -161,8 +219,19 @@ export function OptimizationPage({ onAskAI }: { onAskAI?: (ctx: ACOContext, prom
     }
   }
 
+  async function loadCustomFile(file: File) {
+    const text = await file.text()
+    setCustomText(text)
+    setCfg((c) => ({ ...c, source: 'custom' }))
+    setCustomError('')
+  }
+
   const current = result ? result.history[Math.min(frame, result.history.length - 1)] : null
-  const tourText = result ? [...result.best_tour.map((i) => i + 1), result.best_tour[0] + 1].join(' → ') : ''
+  const tourText = result
+    ? [...result.best_tour, result.best_tour[0]]
+        .map((i) => result.cities[i]?.name ?? String(i + 1))
+        .join(' → ')
+    : ''
 
   function ask(prompt: string) {
     if (!result || !onAskAI) return
@@ -172,6 +241,10 @@ export function OptimizationPage({ onAskAI }: { onAskAI?: (ctx: ACOContext, prom
       baseline_length: result.baseline_length,
       improvement: result.improvement,
       runtime_ms: result.runtime_ms,
+      source: result.source,
+      dataset_name: result.dataset_name,
+      optimal_length: result.optimal_length,
+      optimal_gap: result.optimal_gap,
       frame: frame + 1,
       current_best: current?.best ?? result.best_length,
       tour: result.best_tour,
@@ -201,10 +274,72 @@ export function OptimizationPage({ onAskAI }: { onAskAI?: (ctx: ACOContext, prom
           <div className="section-sub">先保持默认跑一次，再只改一个参数。</div>
 
           <label className="field">
-            <span className="label">城市数量：<span className="mono">{cfg.n_cities}</span></span>
-            <input type="range" min={5} max={60} step={1} value={cfg.n_cities}
-                   onChange={(e) => set('n_cities', Number(e.target.value))} />
+            <span className="label">数据来源</span>
+            <select className="select" value={cfg.source}
+                    onChange={(e) => {
+                      set('source', e.target.value as ACOConfig['source'])
+                      setError('')
+                      setCustomError('')
+                    }}>
+              <option value="synthetic">模拟城市</option>
+              <option value="berlin52">TSPLIB · Berlin 52（全球基准）</option>
+              <option value="custom">自定义坐标（上传/粘贴）</option>
+            </select>
           </label>
+
+          {cfg.source === 'synthetic' && (
+            <label className="field">
+              <span className="label">城市数量：<span className="mono">{cfg.n_cities}</span></span>
+              <input type="range" min={5} max={60} step={1} value={cfg.n_cities}
+                     onChange={(e) => set('n_cities', Number(e.target.value))} />
+            </label>
+          )}
+
+          {cfg.source === 'berlin52' && (
+            <div className="callout info" style={{ margin: '4px 0 12px' }}>
+              <b>全球公认的 TSP 基准：</b>Berlin 52 来自{" "}
+              <a href="http://comopt.ifi.uni-heidelberg.de/software/TSPLIB95/" target="_blank" rel="noreferrer">TSPLIB</a>：
+              52 个坐标点，已知最优路径长度 <b>7542</b>。
+              ACO 通常高于最优，页面会给出与 7542 的差距。
+            </div>
+          )}
+
+          {cfg.source === 'custom' && (
+            <div className="field">
+              <span className="label">
+                城市坐标：<span className="mono">{customCount ?? '—'}</span> 个
+              </span>
+              <textarea
+                className="textarea"
+                rows={7}
+                value={customText}
+                placeholder={'name,x,y\n北京,116.40,39.90\n上海,121.47,31.23'}
+                onChange={(e) => { setCustomText(e.target.value); setCustomError('') }}
+              />
+              <div className="row" style={{ marginTop: 6 }}>
+                <label className="btn btn-ghost btn-sm" style={{ cursor: 'pointer' }}>
+                  上传 CSV / TXT
+                  <input
+                    type="file" accept=".csv,.txt" style={{ display: 'none' }}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0]
+                      if (file) void loadCustomFile(file)
+                      e.target.value = ''
+                    }}
+                  />
+                </label>
+                <button className="btn btn-quiet btn-sm" onClick={() => setCustomText(EXAMPLE_CUSTOM)}>
+                  填入示例
+                </button>
+              </div>
+              <span className="help">
+                每行 <code>name,x,y</code> 或 <code>x,y</code>；4–60 个城市。坐标要使用同一单位；
+                经纬度直接算欧氏距离只适合课堂演示。
+              </span>
+              {customError && <div className="error-banner" style={{ marginTop: 6 }}>{customError}</div>}
+            </div>
+          )}
+
           <label className="field">
             <span className="label">蚂蚁数量：<span className="mono">{cfg.ants}</span></span>
             <input type="range" min={4} max={80} step={1} value={cfg.ants}
@@ -234,13 +369,15 @@ export function OptimizationPage({ onAskAI }: { onAskAI?: (ctx: ACOContext, prom
             <span className="help">挥发太快忘记经验，太慢容易锁死。</span>
           </label>
           <div className="grid-2">
-            <label className="field">
-              <span className="label">城市布局</span>
-              <select className="select" value={cfg.layout}
-                      onChange={(e) => set('layout', e.target.value as ACOConfig['layout'])}>
-                {Object.entries(LAYOUT_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </select>
-            </label>
+            {cfg.source === 'synthetic' && (
+              <label className="field">
+                <span className="label">城市布局</span>
+                <select className="select" value={cfg.layout}
+                        onChange={(e) => set('layout', e.target.value as ACOConfig['layout'])}>
+                  {Object.entries(LAYOUT_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+              </label>
+            )}
             <label className="field">
               <span className="label">随机种子</span>
               <input className="input" type="number" value={cfg.seed}
@@ -285,7 +422,16 @@ export function OptimizationPage({ onAskAI }: { onAskAI?: (ctx: ACOContext, prom
                   </b>
                 </div>
                 <div className="aco-stat">
-                  <span>耗时</span><b>{result.runtime_ms} ms</b>
+                  {result.optimal_length ? (
+                    <>
+                      <span>与已知最优差距</span>
+                      <b className={(result.optimal_gap ?? 0) <= 0 ? 'ok' : 'bad'}>
+                        {(result.optimal_gap ?? 0) >= 0 ? '+' : ''}{(result.optimal_gap ?? 0).toFixed(1)}%
+                      </b>
+                    </>
+                  ) : (
+                    <><span>耗时</span><b>{result.runtime_ms} ms</b></>
+                  )}
                 </div>
               </div>
 
@@ -322,7 +468,9 @@ export function OptimizationPage({ onAskAI }: { onAskAI?: (ctx: ACOContext, prom
                   <div>
                     <h3 className="section-title" style={{ fontSize: 16 }}>当前最优路线</h3>
                     <div className="section-sub" style={{ marginBottom: 0 }}>
-                      第 {frame + 1} 代 · 长度 {current?.best.toFixed(4)} · 起点为编号 {result.best_tour[0] + 1} 的城市
+                      {result.dataset_name} · 第 {frame + 1} 代 · 长度 {current?.best.toFixed(4)}
+                      {' · '}起点 {result.cities[result.best_tour[0]]?.name || result.best_tour[0] + 1}
+                      {result.optimal_length ? ` · 已知最优 ${result.optimal_length}` : ` · 耗时 ${result.runtime_ms} ms`}
                     </div>
                   </div>
                   <label className="row small" style={{ gap: 6, whiteSpace: 'nowrap' }}>

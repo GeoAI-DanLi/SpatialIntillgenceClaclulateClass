@@ -1,4 +1,5 @@
 import type {
+  ACOCity,
   ACOConfig,
   ACOContext,
   ACOResult,
@@ -39,7 +40,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   appConfig: () => request<AppConfig>('/api/app-config'),
-  acoSolve: (payload: ACOConfig) =>
+  acoSolve: (payload: ACOConfig & { cities?: ACOCity[] }) =>
     request<ACOResult>('/api/aco/solve', { method: 'POST', body: JSON.stringify(payload) }),
   algorithms: () => request<{ items: Algorithm[] }>('/api/algorithms'),
   samples: () => request<{ items: SampleInfo[] }>('/api/samples'),
