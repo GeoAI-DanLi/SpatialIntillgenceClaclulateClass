@@ -9,6 +9,7 @@ import { ComparePage } from './pages/ComparePage'
 import { PracticePage } from './pages/PracticePage'
 import { OptimizationPage } from './pages/OptimizationPage'
 import { SharePage } from './pages/SharePage'
+import type { ACOContext } from './types'
 
 type View = 'workbench' | 'history' | 'knowledge' | 'assistant' | 'compare' | 'practice' | 'optimize' | 'share'
 
@@ -46,6 +47,7 @@ export default function App() {
   const [pendingAlgorithm, setPendingAlgorithm] = useState<string | null>(null)
   const [lastRunId, setLastRunId] = useState<string | null>(null)
   const [assistantPrompt, setAssistantPrompt] = useState<{ runId: string; text: string } | null>(null)
+  const [assistantAco, setAssistantAco] = useState<ACOContext | null>(null)
 
   useEffect(() => {
     api.appConfig().then((c) => {
@@ -101,6 +103,7 @@ export default function App() {
   }
 
   const askAI = (runId: string) => {
+    setAssistantAco(null)
     setLastRunId(runId)
     setAssistantPrompt({
       runId,
@@ -110,6 +113,13 @@ export default function App() {
   }
 
   const askAIWith = (text: string) => {
+    setAssistantAco(null)
+    setAssistantPrompt({ runId: '', text })
+    go('assistant')
+  }
+
+  const askACO = (ctx: ACOContext, text: string) => {
+    setAssistantAco(ctx)
     setAssistantPrompt({ runId: '', text })
     go('assistant')
   }
@@ -230,7 +240,7 @@ export default function App() {
 
         {visited.includes('optimize') && (
           <div style={{ display: view === 'optimize' ? 'block' : 'none' }}>
-            <OptimizationPage />
+            <OptimizationPage onAskAI={askACO} />
           </div>
         )}
 
@@ -246,6 +256,8 @@ export default function App() {
               onConsumePrompt={() => setAssistantPrompt(null)}
               onOpenKnowledge={(id) => setKnowledgeId(id)}
               onOpenRun={openRun}
+              acoContext={assistantAco}
+              onClearAco={() => setAssistantAco(null)}
             />
           </div>
         )}

@@ -412,7 +412,7 @@ async def agent_chat(req: AgentChatRequest) -> dict:
     if not req.message.strip():
         raise HTTPException(400, "问题不能为空。")
     return await agent.chat(req.message, req.run_id, req.history,
-                            req.mode, req.level, req.compare_with)
+                            req.mode, req.level, req.compare_with, req.aco_context)
 
 
 @router.post("/agent/stream")
@@ -422,7 +422,7 @@ async def agent_stream(req: AgentChatRequest) -> StreamingResponse:
 
     async def gen():
         async for ev in agent.stream_chat(req.message, req.run_id, req.history,
-                                          req.mode, req.level, req.compare_with):
+                                          req.mode, req.level, req.compare_with, req.aco_context):
             yield "data: " + json.dumps(ev, ensure_ascii=False) + "\n\n"
 
     return StreamingResponse(

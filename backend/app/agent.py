@@ -24,7 +24,7 @@ from .knowledge import KNOWLEDGE
 SYSTEM_PROMPT = """你是「ML Studio」的机器学习助教，面向本科生。
 
 必须遵守：
-1. 实验数字（准确率、参数、诊断、样本量等）必须严格来自「实验上下文」，禁止改写或编造。
+1. 实验/优化数字（准确率、参数、路径长度、诊断、样本量等）必须严格来自「上下文」，禁止改写或编造。
 2. 算法原理可以使用你的通用知识，但必须与「知识卡片」一致；卡片没覆盖的细节，用“拓展：”开头再讲。
 3. 不确定就直说不确定；不要编造论文、作者或具体数字。
 4. 普通问答控制在 300 字以内；系统讲解/对比模式可到 700 字。先给结论，再给理由。
@@ -156,7 +156,8 @@ def _resolve_card(name_or_id: str | None) -> dict[str, Any] | None:
     return None
 
 
-def _retrieve(message: str, run: dict[str, Any] | None = None, top: int = 3) -> list[dict[str, Any]]:
+def _retrieve(message: str, run: dict[str, Any] | None = None, top: int = 3,
+              boost_id: str | None = None) -> list[dict[str, Any]]:
     text = (message or "").lower()
     scores = _bm25(message)
     for card in KNOWLEDGE.values():
@@ -177,6 +178,8 @@ def _retrieve(message: str, run: dict[str, Any] | None = None, top: int = 3) -> 
         kid = (run.get("algorithm") or {}).get("knowledge_id")
         if kid:
             scores[kid] = scores.get(kid, 0.0) + 12.0
+    if boost_id and boost_id in KNOWLEDGE:
+        scores[boost_id] = scores.get(boost_id, 0.0) + 12.0
     ranked = sorted(scores.items(), key=lambda kv: kv[1], reverse=True)
     return [KNOWLEDGE[k] for k, v in ranked[:top] if v > 0.4 and k in KNOWLEDGE]
 
@@ -270,15 +273,46 @@ def _run_context(run: dict[str, Any] | None) -> str:
     return "\n".join(lines)
 
 
+def _aco_context(ctx: dict[str, Any] | None) -> str:
+    if not ctx:
+        return ""
+    def num(key, default=None):
+        value = ctx.get(key, default)
+        return value
+    layout = {"random": "随机散点", "circle": "环形", "clusters": "三簇"}.get(str(num("layout", "")), str(num("layout", "")))
+    lines = [
+        "蚁群优化实验（TSP 路径规划）：",
+        f"- 规模：{num('n_cities')} 座城市，{layout}布局；蚂蚁 {num('ants')} 只，迭代 {num('iterations')} 代",
+        f"- 参数：alpha={num('alpha')}，beta={num('beta')}，rho={num('rho')}，seed={num('seed')}",
+        f"- 结果：最优路径长度 {num('best_length')}，最近邻基线 {num('baseline_length')}，"
+        f"相对基线改进 {num('improvement')}%",
+        f"- 耗时：{num('runtime_ms')} ms",
+    ]
+    if num("frame") is not None:
+        lines.append(f"- 学生当前查看第 {num('frame')} 代，该代最优长度 {num('current_best')}")
+    tour = ctx.get("tour") or []
+    if tour:
+        seq = " → ".join(str(int(i) + 1) for i in tour[:40])
+        lines.append(f"- 最优访问顺序：{seq}" + (" → …" if len(tour) > 40 else ""))
+    lines.append("这是搜索算法的结果，不是分类/回归指标；不要用准确率、R² 评价。")
+    return "\n".join(lines)
+
+
 def _build_messages(message: str, history: list[dict[str, str]],
                     run: dict[str, Any] | None, mode: str, level: str,
-                    compare_with: str | None) -> tuple[list[dict[str, str]], list[dict[str, Any]]]:
-    cards = _retrieve(message, run, 3)
+                    compare_with: str | None,
+                    aco_context: dict[str, Any] | None = None) -> tuple[list[dict[str, str]], list[dict[str, Any]]]:
+    cards = _retrieve(message, run, 3, "aco" if aco_context else None)
     if compare_with:
         target = _resolve_card(compare_with)
         if target and target not in cards:
             cards.append(target)
-    context = _run_context(run)
+    parts = []
+    if run:
+        parts.append(_run_context(run))
+    if aco_context:
+        parts.append(_aco_context(aco_context))
+    context = "\n\n".join(parts) or "（学生还没有选择实验或优化任务。可以回答原理与概念问题。）"
     cards_text = _card_context(cards)
     compare_line = ""
     if mode == "compare" and compare_with:
@@ -291,7 +325,7 @@ def _build_messages(message: str, history: list[dict[str, str]],
         + ("\n\n" + MODE_PROMPTS[mode] if MODE_PROMPTS.get(mode) else "")
         + ("\n\n" + ACTION_PROMPT if run else "")
         + compare_line
-        + "\n\n【实验上下文】\n" + context
+        + "\n\n【上下文】\n" + context
         + ("\n\n【知识卡片】\n" + cards_text if cards_text else "")
     )
     messages = [{"role": "system", "content": system}]
@@ -304,8 +338,9 @@ def _build_messages(message: str, history: list[dict[str, str]],
 
 # ---------------------------------------------------------------- 离线回答
 
-def _offline_answer(message: str, run: dict[str, Any] | None) -> tuple[str, list[dict]]:
-    cards = _retrieve(message, run, 2)
+def _offline_answer(message: str, run: dict[str, Any] | None,
+                    aco_context: dict[str, Any] | None = None) -> tuple[str, list[dict]]:
+    cards = _retrieve(message, run, 2, "aco" if aco_context else None)
     parts: list[str] = []
     sources = [{"id": c["id"], "name": c["name"], "task": c.get("task", "")} for c in cards]
 
@@ -334,6 +369,22 @@ def _offline_answer(message: str, run: dict[str, Any] | None) -> tuple[str, list
         diags = exp.get("diagnostics") or []
         if diags:
             parts.append(f"最需要关注的是「{diags[0]['title']}」：{diags[0]['detail']}")
+    if aco_context:
+        best = aco_context.get("best_length")
+        base = aco_context.get("baseline_length")
+        imp = aco_context.get("improvement")
+        bits = []
+        if best is not None:
+            bits.append(f"ACO 最优路径长度 {best}")
+        if base is not None:
+            bits.append(f"最近邻基线 {base}")
+        if imp is not None:
+            bits.append(f"相对基线改进 {imp}%")
+        if bits:
+            parts.append("**结合这次蚁群搜索**：" + "；".join(bits) + "。")
+        if aco_context.get("frame") is not None:
+            parts.append(f"你当前回放到第 {aco_context['frame']} 代，该代最优 {aco_context.get('current_best')}。")
+        parts.append("注意：ACO 是随机搜索，收敛快不等于解更好；要看多次运行和与基线的对比。")
     if not parts:
         parts.append(
             "我可以讲解算法原理、参数与常见误区，也可以结合你的实验结果回答。"
@@ -424,17 +475,18 @@ async def _stream_llm(cfg: dict[str, Any], messages: list[dict]) -> AsyncIterato
 
 async def chat(message: str, run_id: str | None, history: list[dict[str, str]],
                mode: str = "chat", level: str = "beginner",
-               compare_with: str | None = None) -> dict[str, Any]:
+               compare_with: str | None = None,
+               aco_context: dict[str, Any] | None = None) -> dict[str, Any]:
     cfg = settings.load()
     run = storage.load_run_result(run_id) if run_id else None
-    cards = _retrieve(message, run, 3)
+    cards = _retrieve(message, run, 3, "aco" if aco_context else None)
     sources = [{"id": c["id"], "name": c["name"], "task": c.get("task", "")} for c in cards]
 
     if not settings.is_configured(cfg):
-        answer, sources = _offline_answer(message, run)
+        answer, sources = _offline_answer(message, run, aco_context)
         return {"mode": "offline", "answer": answer, "sources": sources, "notice": ""}
     try:
-        messages, cards = _build_messages(message, history, run, mode, level, compare_with)
+        messages, cards = _build_messages(message, history, run, mode, level, compare_with, aco_context)
         answer = await _call_llm(cfg, messages)
         if not answer:
             raise AgentError("模型返回了空内容。")
@@ -444,32 +496,33 @@ async def chat(message: str, run_id: str | None, history: list[dict[str, str]],
             "notice": "",
         }
     except Exception as exc:  # noqa: BLE001
-        answer, sources = _offline_answer(message, run)
+        answer, sources = _offline_answer(message, run, aco_context)
         return {"mode": "offline", "answer": answer, "sources": sources,
                 "notice": f"在线模型调用失败（{type(exc).__name__}），已回退到离线知识库。"}
 
 
 async def stream_chat(message: str, run_id: str | None, history: list[dict[str, str]],
                       mode: str = "chat", level: str = "beginner",
-                      compare_with: str | None = None) -> AsyncIterator[dict[str, Any]]:
+                      compare_with: str | None = None,
+                      aco_context: dict[str, Any] | None = None) -> AsyncIterator[dict[str, Any]]:
     cfg = settings.load()
     run = storage.load_run_result(run_id) if run_id else None
 
     if not settings.is_configured(cfg):
-        answer, sources = _offline_answer(message, run)
+        answer, sources = _offline_answer(message, run, aco_context)
         yield {"type": "meta", "mode": "offline", "sources": sources, "notice": ""}
         yield {"type": "delta", "text": answer}
         yield {"type": "done"}
         return
 
     try:
-        messages, cards = _build_messages(message, history, run, mode, level, compare_with)
+        messages, cards = _build_messages(message, history, run, mode, level, compare_with, aco_context)
         sources = [{"id": c["id"], "name": c["name"], "task": c.get("task", "")} for c in cards]
         yield {"type": "meta", "mode": "llm", "model": cfg["model"], "sources": sources, "notice": ""}
         async for piece in _stream_llm(cfg, messages):
             yield {"type": "delta", "text": piece}
     except Exception as exc:  # noqa: BLE001
-        answer, sources = _offline_answer(message, run)
+        answer, sources = _offline_answer(message, run, aco_context)
         yield {"type": "error", "message": f"{type(exc).__name__}：{exc}"}
         yield {"type": "delta", "text": "\n\n" + answer}
         yield {"type": "sources", "sources": sources}

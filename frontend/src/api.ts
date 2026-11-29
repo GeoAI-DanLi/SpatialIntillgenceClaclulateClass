@@ -1,5 +1,6 @@
 import type {
   ACOConfig,
+  ACOContext,
   ACOResult,
   Algorithm,
   AppConfig,
@@ -165,6 +166,7 @@ export async function streamChat(
     mode?: string
     level?: string
     compare_with?: string | null
+    aco_context?: ACOContext | null
   },
   onEvent: (ev: StreamEvent) => void,
 ): Promise<void> {

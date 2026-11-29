@@ -103,6 +103,7 @@ class AgentChatRequest(BaseModel):
     mode: Literal["chat", "lesson", "quiz", "compare", "socratic"] = "chat"
     level: Literal["beginner", "advanced"] = "beginner"
     compare_with: str | None = None
+    aco_context: dict[str, Any] | None = None
 
 
 class LLMSettingsIn(BaseModel):

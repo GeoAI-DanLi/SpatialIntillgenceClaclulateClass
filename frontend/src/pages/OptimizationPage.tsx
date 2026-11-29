@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '../api'
 import { TeacherNotes } from '../components/TeacherNotes'
-import type { ACOConfig, ACOResult } from '../types'
+import type { ACOConfig, ACOContext, ACOResult } from '../types'
 
 const DEFAULTS: ACOConfig = {
   n_cities: 25, ants: 24, iterations: 120,
@@ -115,7 +115,7 @@ function Convergence({ result, frame }: { result: ACOResult; frame: number }) {
   )
 }
 
-export function OptimizationPage() {
+export function OptimizationPage({ onAskAI }: { onAskAI?: (ctx: ACOContext, prompt: string) => void }) {
   const [cfg, setCfg] = useState<ACOConfig>({ ...DEFAULTS })
   const [result, setResult] = useState<ACOResult | null>(null)
   const [error, setError] = useState('')
@@ -163,6 +163,20 @@ export function OptimizationPage() {
 
   const current = result ? result.history[Math.min(frame, result.history.length - 1)] : null
   const tourText = result ? [...result.best_tour.map((i) => i + 1), result.best_tour[0] + 1].join(' → ') : ''
+
+  function ask(prompt: string) {
+    if (!result || !onAskAI) return
+    onAskAI({
+      ...result.config,
+      best_length: result.best_length,
+      baseline_length: result.baseline_length,
+      improvement: result.improvement,
+      runtime_ms: result.runtime_ms,
+      frame: frame + 1,
+      current_best: current?.best ?? result.best_length,
+      tour: result.best_tour,
+    }, prompt)
+  }
 
   return (
     <div>
@@ -274,6 +288,34 @@ export function OptimizationPage() {
                   <span>耗时</span><b>{result.runtime_ms} ms</b>
                 </div>
               </div>
+
+              {onAskAI && (
+                <div className="card card-pad">
+                  <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                    <div>
+                      <h3 className="section-title" style={{ fontSize: 16 }}>AI 助教</h3>
+                      <div className="section-sub" style={{ marginBottom: 0 }}>
+                        带上这次搜索的数字去问；没有 API Key 也会走离线知识库。
+                      </div>
+                    </div>
+                    <span className="chip chip-soft tiny">蚁群上下文</span>
+                  </div>
+                  <div className="row" style={{ marginTop: 10, flexWrap: 'wrap' }}>
+                    <button className="btn btn-ghost btn-sm"
+                            onClick={() => ask('请解释这次蚁群搜索的结果：说明什么、参数如何影响、下一步怎么调。')}>
+                      讲解这次搜索
+                    </button>
+                    <button className="btn btn-ghost btn-sm"
+                            onClick={() => ask('请用教学口吻系统讲解蚁群算法的原理，结合这次搜索的数字举例。')}>
+                      系统讲原理
+                    </button>
+                    <button className="btn btn-ghost btn-sm"
+                            onClick={() => ask('这次 alpha、beta、rho 应该怎么调？先解释方向，再给一个建议值。')}>
+                      参数怎么调
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <div className="card card-pad">
                 <div className="row" style={{ justifyContent: 'space-between' }}>

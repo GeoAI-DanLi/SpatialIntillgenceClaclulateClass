@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, streamChat, type StreamEvent } from '../api'
 import { TeacherNotes } from '../components/TeacherNotes'
-import type { AgentMode, AgentSource, Algorithm, LLMSettings, RunSummary } from '../types'
+import type { ACOContext, AgentMode, AgentSource, Algorithm, LLMSettings, RunSummary } from '../types'
 import { fmt } from '../types'
 
 interface AgentAction {
@@ -126,12 +126,16 @@ export function AssistantPage({
   onConsumePrompt,
   onOpenKnowledge,
   onOpenRun,
+  acoContext,
+  onClearAco,
 }: {
   lastRunId: string | null
   prompt: { runId: string; text: string } | null
   onConsumePrompt: () => void
   onOpenKnowledge?: (id: string) => void
   onOpenRun?: (id: string) => void
+  acoContext?: ACOContext | null
+  onClearAco?: () => void
 }) {
   const saved = useRef(loadSaved())
 
@@ -263,6 +267,7 @@ export function AssistantPage({
           mode: useMode,
           level,
           compare_with: opts?.compareWith ?? null,
+          aco_context: acoContext ?? null,
         },
         (ev: StreamEvent) => {
           if (ev.type === 'meta') {
@@ -351,7 +356,16 @@ export function AssistantPage({
 
   const configured = !!settings?.configured
   const statusMode = lastMode || (configured ? 'llm' : 'offline')
-  const suggestions = runId ? RUN_SUGGESTIONS : GENERAL_SUGGESTIONS
+  const suggestions = acoContext
+    ? [
+        '这次蚁群搜索的结果说明什么？',
+        'alpha 调大会不会更容易早熟？',
+        'ACO 和最近邻基线比，谁更好？为什么？',
+        '收敛曲线变平了，是收敛还是锁死了？',
+      ]
+    : runId
+      ? RUN_SUGGESTIONS
+      : GENERAL_SUGGESTIONS
   const canCompare = !!algoA && !!algoB && algoA !== algoB
 
   return (
@@ -373,7 +387,11 @@ export function AssistantPage({
         <span className={`chip ${statusMode === 'llm' ? 'chip-green' : 'chip-amber'}`}>
           {statusMode === 'llm' ? `在线模型 · ${settings?.model || '已配置'}` : '离线知识库'}
         </span>
-        <select className="select run-select" value={runId || ''} onChange={(e) => setRunId(e.target.value || null)}>
+        <select className="select run-select" value={runId || ''}
+                onChange={(e) => {
+                  setRunId(e.target.value || null)
+                  if (acoContext && onClearAco) onClearAco()
+                }}>
           <option value="">不关联实验（只问概念）</option>
           {runs.map((r) => (
             <option key={r.id} value={r.id}>
@@ -381,6 +399,14 @@ export function AssistantPage({
             </option>
           ))}
         </select>
+        {acoContext && (
+          <>
+            <span className="chip chip-amber tiny">
+              蚁群优化 · {acoContext.n_cities} 城市 / {acoContext.iterations} 代
+            </span>
+            <button className="btn btn-quiet btn-sm" onClick={onClearAco}>移除上下文</button>
+          </>
+        )}
         <div className="seg">
           <button className={level === 'beginner' ? 'active' : ''} onClick={() => setLevel('beginner')}>入门</button>
           <button className={level === 'advanced' ? 'active' : ''} onClick={() => setLevel('advanced')}>进阶</button>

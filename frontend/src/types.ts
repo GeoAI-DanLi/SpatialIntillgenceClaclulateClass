@@ -259,6 +259,24 @@ export interface ACOResult {
   runtime_ms: number
 }
 
+export interface ACOContext {
+  n_cities: number
+  ants: number
+  iterations: number
+  alpha: number
+  beta: number
+  rho: number
+  seed: number
+  layout: string
+  best_length: number
+  baseline_length: number
+  improvement: number
+  runtime_ms: number
+  frame: number
+  current_best: number
+  tour: number[]
+}
+
 export interface AgentSource {
   id: string
   name: string
