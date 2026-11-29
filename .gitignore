@@ -1,0 +1,29 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+
+# 运行时数据（按会话隔离的数据集、实验记录、数据库）
+data/sessions/
+data/local/
+data/settings.json
+
+# 前端
+frontend/node_modules/
+frontend/dist/
+.npm-cache/
+.tmp/
+
+# 构建产物
+build_portable/
+dist_portable/
+.probe_wheels/
+.pip-tmp/
+
+# 系统
+.DS_Store
+Thumbs.db
+
+data/shares/
+.shots/

@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>实验报告 · {{ result.algorithm.name }}</title>
+<style>
+  :root { --ink:#1b2030; --muted:#5b6274; --line:#e2ded5; --accent:#3a56c8; --bg:#fbfaf6; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font-family:"Microsoft YaHei","PingFang SC",system-ui,-apple-system,sans-serif; line-height:1.75; }
+  .page { max-width: 900px; margin: 0 auto; padding: 48px 40px 80px; }
+  header { border-bottom: 3px solid var(--ink); padding-bottom: 18px; margin-bottom: 28px; }
+  .kicker { font-size: 12px; letter-spacing: .18em; color: var(--accent); font-weight: 700; }
+  h1 { font-size: 30px; margin: 8px 0 6px; letter-spacing: -.01em; }
+  .meta { color: var(--muted); font-size: 13px; }
+  h2 { font-size: 19px; margin: 40px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 15px; margin: 22px 0 8px; }
+  .headline { background: #fff; border: 1px solid var(--line); border-left: 5px solid var(--accent);
+              padding: 18px 22px; border-radius: 10px; margin: 18px 0 24px; }
+  .headline strong { font-size: 17px; }
+  .headline p { margin: 8px 0 0; color: #333a4a; }
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 14px 0 8px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .card .v { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .card .l { font-size: 12px; color: var(--muted); }
+  .card .h { font-size: 11px; color: #8a8296; margin-top: 3px; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13px; background: #fff; }
+  th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; }
+  th { background: #f2efe8; font-weight: 600; }
+  .chart { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; margin: 18px 0; }
+  .chart img { max-width: 100%; display: block; margin: 8px auto; }
+  .guide { font-size: 12.5px; color: var(--muted); border-top: 1px dashed var(--line); padding-top: 10px; }
+  .diag { border-left: 4px solid #c47b16; background: #fff; padding: 12px 16px; margin: 10px 0; border-radius: 0 8px 8px 0; }
+  .diag.error { border-color: #b23b3b; }
+  .diag.info { border-color: #6b7aa1; }
+  .diag.good { border-color: #2f7d5d; }
+  .diag .t { font-weight: 700; }
+  .diag .a { color: var(--muted); font-size: 13px; }
+  code { background: #f1eee7; padding: 1px 5px; border-radius: 4px; font-size: .92em; }
+  pre.rules { background: #1d2233; color: #e7e9f5; padding: 12px 14px; border-radius: 8px;
+              font-size: 11px; overflow-x: auto; line-height: 1.6; }
+  p.note { font-size: 12px; color: var(--muted); border-left: 3px solid var(--line); padding-left: 10px; }
+  .worksheet { white-space: pre-wrap; font-size: 13px; background: #fff; border: 1px solid var(--line);
+               border-radius: 8px; padding: 12px 14px; color: #333a4a; }
+  ul { padding-left: 20px; }
+  footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line);
+           color: var(--muted); font-size: 12px; }
+  @media print {
+    body { background: #fff; }
+    .page { padding: 0; max-width: none; }
+    .chart, .card, .headline { break-inside: avoid; }
+    h2 { break-after: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div class="kicker">ML STUDIO · 实验报告</div>
+    <h1>{{ result.algorithm.name }} · {{ result.dataset.name }}</h1>
+    <div class="meta">
+      生成时间：{{ generated }}　|　算法族：{{ result.algorithm.group }}　|　
+      训练/测试：{{ result.config.n_train }} / {{ result.config.n_test }}　|　耗时 {{ result.timing.total_ms }} ms
+    </div>
+  </header>
+
+  <div class="headline">
+    <strong>{{ result.explanation.headline }}</strong>
+    <p>{{ result.explanation.summary }}</p>
+  </div>
+
+  <h2>一、关键指标</h2>
+  <div class="cards">
+    {% for m in metrics %}
+    <div class="card">
+      <div class="v">{{ m.value }}</div>
+      <div class="l">{{ m.label }}</div>
+      {% if m.hint %}<div class="h">{{ m.hint }}</div>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+
+  <h2>二、实验配置</h2>
+  <table>
+    <tr><th>目标列</th><td>{{ result.config.target or "（无监督）" }}</td>
+        <th>特征数</th><td>{{ result.config.features | length }}</td></tr>
+    <tr><th>缺失值处理</th><td>{{ pre.missing }}</td>
+        <th>标准化</th><td>{{ pre.scaling }}</td></tr>
+    <tr><th>测试集比例</th><td>{{ pre.test_size }}</td>
+        <th>交叉验证折数</th><td>{{ pre.cv }}</td></tr>
+    <tr><th>随机种子</th><td>{{ pre.seed }}</td>
+        <th>算法参数</th><td>{% for p in params %}{{ p.key }}={{ p.value }}{% if not loop.last %}；{% endif %}{% endfor %}</td></tr>
+  </table>
+
+  {% if model and model.estimator %}
+  <p class="note">
+    模型：{{ model.estimator }}{% if model.n_features_in %} · 输入特征 {{ model.n_features_in }}{% endif %}
+    {% if model.depth is defined and model.depth %} · 深度 {{ model.depth }} / 叶子 {{ model.leaves }}{% endif %}
+    {% if model.n_support is defined and model.n_support %} · 支持向量 {{ model.n_support }}{% endif %}
+    {% if model.n_components is defined and model.n_components %} · 输出维度 {{ model.n_components }}{% endif %}
+  </p>
+  {% endif %}
+
+  <h2>三、图表与解读</h2>
+  {% for c in charts %}
+  <div class="chart">
+    <h3>{{ c.title }}</h3>
+    {% if c.image %}<img src="data:image/png;base64,{{ c.image }}" alt="{{ c.title }}">{% endif %}
+    {% if c.guide %}<div class="guide"><strong>怎么看：</strong>{{ c.guide }}</div>{% endif %}
+  </div>
+  {% endfor %}
+
+  <h2>四、文字解读</h2>
+  {% for s in sections_html %}
+  <h3>{{ s.title }}</h3>
+  {{ s.body | safe }}
+  {% endfor %}
+
+  {% if worksheet %}
+  <h3>实验任务单</h3>
+  <div class="worksheet">{{ worksheet }}</div>
+  {% endif %}
+
+  {% if tables %}
+  <h2>五、数据与模型明细</h2>
+  {% for t in tables %}
+  <h3>{{ t.title }}</h3>
+  {% if t.kind == 'text' %}
+  <pre class="rules">{% for r in t.rows %}{{ r.line }}
+{% endfor %}</pre>
+  {% else %}
+  <table>
+    <tr>{% for c in t.columns %}<th>{{ c.label }}</th>{% endfor %}</tr>
+    {% for row in t.rows[:40] %}
+    <tr>{% for c in t.columns %}<td>{{ row[c.key] if row[c.key] is not none else '—' }}</td>{% endfor %}</tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+  {% if t.note %}<p class="note">{{ t.note }}</p>{% endif %}
+  {% endfor %}
+  {% endif %}
+
+  <h2>六、诊断与建议</h2>
+  {% for d in diagnostics %}
+  <div class="diag {{ d.level }}">
+    <div class="t">{{ d.title }}</div>
+    <div>{{ d.detail }}</div>
+    <div class="a"><strong>建议：</strong>{{ d.advice }}</div>
+  </div>
+  {% endfor %}
+
+  <h2>七、下一步</h2>
+  <ul>
+    {% for s in next_steps %}<li>{{ s }}</li>{% endfor %}
+  </ul>
+
+  <footer>
+    本报告由 ML Studio 自动生成。所有数字来自本次实验的实际计算结果；规则化解读不依赖大模型，可复现、可审计。
+  </footer>
+</div>
+</body>
+</html>
