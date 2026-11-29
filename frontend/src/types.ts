@@ -234,6 +234,31 @@ export interface AppConfig {
   label: string
 }
 
+export interface ACOConfig {
+  n_cities: number
+  ants: number
+  iterations: number
+  alpha: number
+  beta: number
+  rho: number
+  seed: number
+  layout: 'random' | 'circle' | 'clusters'
+}
+
+export interface ACOResult {
+  config: ACOConfig
+  cities: { id: number; x: number; y: number }[]
+  best_tour: number[]
+  best_length: number
+  baseline_tour: number[]
+  baseline_length: number
+  improvement: number
+  history: { iteration: number; best: number; mean: number }[]
+  best_tours: number[][]
+  pheromone: number[][]
+  runtime_ms: number
+}
+
 export interface AgentSource {
   id: string
   name: string

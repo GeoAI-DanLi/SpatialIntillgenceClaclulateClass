@@ -9,6 +9,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse, Response, StreamingResponse
 
 from . import (
+    aco,
     agent,
     codegen,
     compare,
@@ -25,6 +26,7 @@ from .config import ROOT, app_mode
 from .knowledge import get_knowledge, list_knowledge
 from .registry import get_algorithm, list_algorithms, to_dict
 from .schemas import (
+    ACORequest,
     AgentChatRequest,
     CompareIn,
     ExperimentRequest,
@@ -375,6 +377,14 @@ async def create_quiz(req: QuizIn) -> dict:
         return await quiz.generate(req.algorithm_id, req.n)
     except KeyError as exc:
         raise HTTPException(404, "没有这个算法的知识卡。") from exc
+
+
+@router.post("/aco/solve")
+def aco_solve(req: ACORequest) -> dict:
+    try:
+        return aco.solve(**req.model_dump())
+    except aco.ACOError as exc:
+        raise HTTPException(400, str(exc)) from exc
 
 
 # ---------------------------------------------------------------- 智能体（在线 / 离线）

@@ -12,12 +12,14 @@
 - 只读分享：`#/share/<token>`，跨浏览器可看，不含原始数据
 - 训练后可对新样本预测（单条表单 / CSV 批量）；数据集库与配置复用
 - 练习页：单选题判分、错题本、按算法的掌握度；结果页可看等价 sklearn 代码
+- 优化实验室：蚁群算法解 TSP，逐代回放、信息素可视化、收敛曲线、最近邻基线对比
 - 智能助手：可配置任意 OpenAI 兼容模型，注入实验上下文与知识卡；支持系统讲解、出题、对比、苏格拉底提问，以及“改参重跑”动作
 - 未配置模型时全部离线可用；历史、报告导出、免安装包
 
 详细设计见 [docs/design.md](docs/design.md)，逐项输出清单见 [docs/outputs.md](docs/outputs.md)，
 P0/P1 教学闭环（先猜后验、对照、分享、预测、练习、L3/L4）见 [docs/p0-p1.md](docs/p0-p1.md)，
 教师模式与教师版/学生版发布见 [docs/teacher-mode.md](docs/teacher-mode.md)，
+蚁群算法优化实验室见 [docs/aco.md](docs/aco.md)，
 图文使用说明书见 [docs/MLStudio-使用说明书.html](docs/MLStudio-使用说明书.html)（单文件，图片已内嵌，可直接发给学生）。
 
 ## 界面预览

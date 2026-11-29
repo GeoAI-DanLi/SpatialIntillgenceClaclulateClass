@@ -85,6 +85,17 @@ class QuizIn(BaseModel):
     n: int = Field(default=3, ge=1, le=5)
 
 
+class ACORequest(BaseModel):
+    n_cities: int = Field(default=25, ge=4, le=60)
+    ants: int = Field(default=24, ge=2, le=100)
+    iterations: int = Field(default=120, ge=3, le=300)
+    alpha: float = Field(default=1.0, ge=0, le=5)
+    beta: float = Field(default=3.0, ge=0, le=10)
+    rho: float = Field(default=0.1, ge=0.01, le=0.9)
+    seed: int = Field(default=42, ge=0, le=2_147_483_647)
+    layout: Literal["random", "circle", "clusters"] = "random"
+
+
 class AgentChatRequest(BaseModel):
     message: str
     run_id: str | None = None

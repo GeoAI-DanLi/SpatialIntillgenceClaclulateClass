@@ -7,9 +7,10 @@ import { HistoryPage } from './pages/History'
 import { AssistantPage } from './pages/Assistant'
 import { ComparePage } from './pages/ComparePage'
 import { PracticePage } from './pages/PracticePage'
+import { OptimizationPage } from './pages/OptimizationPage'
 import { SharePage } from './pages/SharePage'
 
-type View = 'workbench' | 'history' | 'knowledge' | 'assistant' | 'compare' | 'practice' | 'share'
+type View = 'workbench' | 'history' | 'knowledge' | 'assistant' | 'compare' | 'practice' | 'optimize' | 'share'
 
 const NAV: { key: View; label: string }[] = [
   { key: 'workbench', label: '实验工作台' },
@@ -17,6 +18,7 @@ const NAV: { key: View; label: string }[] = [
   { key: 'history', label: '实验历史' },
   { key: 'compare', label: '对照实验' },
   { key: 'practice', label: '练习' },
+  { key: 'optimize', label: '优化实验室' },
   { key: 'assistant', label: '智能助手' },
 ]
 
@@ -223,6 +225,12 @@ export default function App() {
         {visited.includes('practice') && (
           <div style={{ display: view === 'practice' ? 'block' : 'none' }}>
             <PracticePage onAsk={askAIWith} />
+          </div>
+        )}
+
+        {visited.includes('optimize') && (
+          <div style={{ display: view === 'optimize' ? 'block' : 'none' }}>
+            <OptimizationPage />
           </div>
         )}
 

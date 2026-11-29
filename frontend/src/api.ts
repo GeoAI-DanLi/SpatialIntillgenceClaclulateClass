@@ -1,4 +1,6 @@
 import type {
+  ACOConfig,
+  ACOResult,
   Algorithm,
   AppConfig,
   ComparePayload,
@@ -36,6 +38,8 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   appConfig: () => request<AppConfig>('/api/app-config'),
+  acoSolve: (payload: ACOConfig) =>
+    request<ACOResult>('/api/aco/solve', { method: 'POST', body: JSON.stringify(payload) }),
   algorithms: () => request<{ items: Algorithm[] }>('/api/algorithms'),
   samples: () => request<{ items: SampleInfo[] }>('/api/samples'),
   presets: () => request<{ items: SyntheticPreset[] }>('/api/synthetic-presets'),
